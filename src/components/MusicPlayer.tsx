@@ -7,24 +7,44 @@ import { Play, Pause, Music } from "lucide-react";
 export default function MusicPlayer({ autoPlay }: { autoPlay?: boolean }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const startedRef = useRef(false);
+
+  const tryPlay = () => {
+    if (startedRef.current) return;
+    if (!audioRef.current) return;
+    audioRef.current.play().then(() => {
+      startedRef.current = true;
+      setIsPlaying(true);
+    }).catch(() => {});
+  };
 
   useEffect(() => {
-    if (autoPlay && audioRef.current) {
-      audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+    if (autoPlay) {
+      tryPlay();
     }
   }, [autoPlay]);
 
   useEffect(() => {
-    const play = () => {
-      if (audioRef.current) {
-        audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+    const interval = setInterval(() => {
+      if (startedRef.current) {
+        clearInterval(interval);
+        return;
       }
+      tryPlay();
+    }, 400);
+    setTimeout(() => clearInterval(interval), 6000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const events = ["click", "mousedown", "pointerdown", "touchstart", "keydown", "dblclick"];
+    const handleInteraction = () => {
+      tryPlay();
+      events.forEach(e => document.removeEventListener(e, handleInteraction));
     };
-    document.addEventListener("click", play, { once: true });
-    document.addEventListener("touchstart", play, { once: true });
+    events.forEach(event => document.addEventListener(event, handleInteraction));
     return () => {
-      document.removeEventListener("click", play);
-      document.removeEventListener("touchstart", play);
+      events.forEach(event => document.removeEventListener(event, handleInteraction));
     };
   }, []);
 
